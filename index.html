@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>絵文字ストーリー ビルダー</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background:#0f0a1e; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
+  .glass { background:rgba(255,255,255,0.06); backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,0.1); }
+  .emoji-btn { font-size:1.8rem; line-height:1; padding:6px; border-radius:8px; cursor:pointer; transition:all 0.15s; border:2px solid transparent; display:inline-flex; align-items:center; justify-content:center; }
+  .emoji-btn:hover { background:rgba(255,255,255,0.12); transform:scale(1.2); }
+  .story-emoji { font-size:2rem; cursor:pointer; display:inline-block; transition:all 0.2s; padding:4px; border-radius:8px; }
+  .story-emoji:hover { transform:scale(1.3); background:rgba(255,0,0,0.15); }
+  .story-slot { min-width:48px; min-height:52px; display:inline-flex; align-items:center; justify-content:center; }
+  @keyframes pop { 0%{transform:scale(0.5);opacity:0} 60%{transform:scale(1.2)} 100%{transform:scale(1);opacity:1} }
+  .pop { animation:pop 0.3s cubic-bezier(0.4,0,0.2,1) forwards; }
+  @keyframes slideUp { from{opacity:0;transform:translateY(15px)} to{opacity:1;transform:translateY(0)} }
+  .slide-up { animation:slideUp 0.3s ease; }
+  .frame-section { transition:all 0.3s; }
+  .frame-section.active { border-color:rgba(167,139,250,0.6); background:rgba(167,139,250,0.08); }
+  .cat-tab { border-bottom:2px solid transparent; transition:all 0.2s; }
+  .cat-tab.active { border-bottom-color:#a78bfa; color:#a78bfa; }
+  ::-webkit-scrollbar{width:4px;height:4px} ::-webkit-scrollbar-thumb{background:#444;border-radius:2px}
+  .gallery-item { animation:slideUp 0.3s ease; }
+  .frame-label { font-size:0.65rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; }
+</style>
+</head>
+<body class="min-h-screen text-white">
+<div class="max-w-lg mx-auto px-4 py-8">
+  <!-- Header -->
+  <div class="text-center mb-6">
+    <h1 class="text-3xl font-bold mb-1">😄 絵文字ストーリー</h1>
+    <p class="text-gray-500 text-sm">絵文字を並べてミニストーリーを作ろう</p>
+  </div>
+
+  <!-- Template Selector -->
+  <div class="glass rounded-2xl p-4 mb-4">
+    <div class="text-xs text-gray-400 mb-2 uppercase tracking-wider">物語テンプレート</div>
+    <div class="grid grid-cols-2 gap-2">
+      <button onclick="loadTemplate('adventure')" class="glass rounded-xl py-2 px-3 text-sm hover:bg-white/10 transition-colors text-left">⚔️ 冒険譚</button>
+      <button onclick="loadTemplate('love')" class="glass rounded-xl py-2 px-3 text-sm hover:bg-white/10 transition-colors text-left">💕 ラブストーリー</button>
+      <button onclick="loadTemplate('daily')" class="glass rounded-xl py-2 px-3 text-sm hover:bg-white/10 transition-colors text-left">☀️ 日常の一日</button>
+      <button onclick="loadTemplate('mystery')" class="glass rounded-xl py-2 px-3 text-sm hover:bg-white/10 transition-colors text-left">🕵️ ミステリー</button>
+    </div>
+  </div>
+
+  <!-- Story Frames -->
+  <div class="glass rounded-2xl p-4 mb-4">
+    <div class="text-xs text-gray-400 mb-3 uppercase tracking-wider">起承転結フレーム</div>
+    <div class="space-y-3" id="storyFrames">
+      <!-- Frames rendered here -->
+    </div>
+  </div>
+
+  <!-- Emoji Palette -->
+  <div class="glass rounded-2xl p-4 mb-4">
+    <div class="text-xs text-gray-400 mb-2 uppercase tracking-wider">絵文字パレット</div>
+    <!-- Category Tabs -->
+    <div class="flex gap-3 mb-3 overflow-x-auto pb-1 text-sm">
+      <button class="cat-tab active pb-1.5 flex-shrink-0" onclick="switchCat('face',this)">😄 表情</button>
+      <button class="cat-tab pb-1.5 text-gray-400 flex-shrink-0" onclick="switchCat('people',this)">👤 人物</button>
+      <button class="cat-tab pb-1.5 text-gray-400 flex-shrink-0" onclick="switchCat('nature',this)">🌿 自然</button>
+      <button class="cat-tab pb-1.5 text-gray-400 flex-shrink-0" onclick="switchCat('object',this)">🎒 物</button>
+      <button class="cat-tab pb-1.5 text-gray-400 flex-shrink-0" onclick="switchCat('place',this)">🏠 場所</button>
+      <button class="cat-tab pb-1.5 text-gray-400 flex-shrink-0" onclick="switchCat('symbol',this)">⭐ 記号</button>
+    </div>
+    <div id="emojiPalette" class="flex flex-wrap gap-1 max-h-36 overflow-y-auto"></div>
+  </div>
+
+  <!-- Active Frame Info -->
+  <div class="glass rounded-xl p-3 mb-4 text-xs text-gray-400" id="activeFrameInfo">
+    ← フレームの＋ボタンで絵文字を追加できます
+  </div>
+
+  <!-- Buttons -->
+  <div class="grid grid-cols-2 gap-3 mb-4">
+    <button onclick="copyStory()" class="glass border border-white/10 rounded-xl py-3 text-sm font-medium hover:bg-white/10 transition-colors">📋 コピー</button>
+    <button onclick="saveGallery()" class="glass border border-pink-500/30 rounded-xl py-3 text-sm font-medium text-pink-400 hover:bg-pink-900/20 transition-colors">💾 保存</button>
+  </div>
+
+  <!-- Gallery -->
+  <div id="gallerySection" class="hidden glass rounded-2xl p-4">
+    <div class="flex justify-between items-center mb-3">
+      <span class="text-sm font-semibold text-gray-300">📚 ギャラリー</span>
+      <button onclick="clearGallery()" class="text-xs text-gray-500 hover:text-gray-300">全て削除</button>
+    </div>
+    <div id="galleryList" class="space-y-3 max-h-64 overflow-y-auto"></div>
+  </div>
+</div>
+
+<script>
+const EMOJI_CATS = {
+  face: ['😀','😂','😍','😎','😢','😡','🤩','😏','😴','😱','🤔','😇','🥳','😤','🤗','😬','🙄','😋','🤯','🥰','😭','😤','🤪','😈','👻','💀'],
+  people: ['👶','👦','👧','👨','👩','🧔','👴','👵','🧙','🧝','🧛','🧟','🧜','🧚','👮','👷','💂','🕵️','👩‍⚕️','👩‍🍳','👸','🤴','🦸','🦹','🧑‍🚀','🧑‍🎨'],
+  nature: ['🌸','🌺','🌻','🌹','🍀','🌿','🌲','🌊','🔥','⚡','❄️','🌈','☀️','🌙','⭐','🌍','🦁','🐶','🐱','🐻','🦊','🐧','🦋','🐬','🌺','🍄'],
+  object: ['🎒','🗡️','🛡️','💎','🔮','📚','💻','📱','🎮','🎸','🍕','🍰','☕','🍺','🚀','🎭','🎨','🔑','💌','🎁','💰','🔥','⚔️','🏆','🎯','💊'],
+  place: ['🏠','🏰','🗼','🏖️','🏔️','🌆','🌉','🏝️','🏕️','🌋','🌃','🏡','🎡','🎠','🗺️','🚂','✈️','🚢','🌁','🕌','⛩️','🏟️','🎪','🏗️','🛕'],
+  symbol: ['❤️','💔','⭐','💫','✨','⚡','🔥','💥','❓','❗','✅','❌','⚠️','🎉','🎊','🏆','🥇','💯','♾️','🔄','⬆️','⬇️','➡️','⬅️','🔁','💬']
+};
+
+const TEMPLATES = {
+  adventure: {
+    labels: ['起 - 出発', '承 - 試練', '転 - 逆転', '結 - 凱旋'],
+    frames: [['🧑','🏰','🌅'],['🐉','⚔️','😨'],['💎','🔮','✨'],['🏆','🎉','👑']]
+  },
+  love: {
+    labels: ['起 - 出会い', '承 - 想い', '転 - 試練', '結 - 結末'],
+    frames: [['👦','👧','💫'],['💌','❤️','🌹'],['💔','😢','⛈️'],['💕','💍','🌈']]
+  },
+  daily: {
+    labels: ['起 - 朝', '承 - 昼', '転 - 夕方', '結 - 夜'],
+    frames: [['☀️','🛏️','😴'],['🍱','💼','🏢'],['🎮','☕','🌆'],['🌙','⭐','😊']]
+  },
+  mystery: {
+    labels: ['起 - 発見', '承 - 調査', '転 - 驚愕', '結 - 解決'],
+    frames: [['🕵️','🔍','❓'],['📚','🗺️','💡'],['😱','🔑','💀'],['✅','🏆','😌']]
+  }
+};
+
+let storyFrames = [
+  { label: '起 - はじまり', emojis: [] },
+  { label: '承 - 展開', emojis: [] },
+  { label: '転 - 山場', emojis: [] },
+  { label: '結 - 結末', emojis: [] }
+];
+let activeFrame = 0;
+let gallery = JSON.parse(localStorage.getItem('emoji-story-gallery') || '[]');
+let currentCat = 'face';
+
+function loadTemplate(key) {
+  const t = TEMPLATES[key];
+  storyFrames = t.labels.map((label, i) => ({ label, emojis: [...t.frames[i]] }));
+  renderFrames();
+}
+
+function switchCat(cat, btn) {
+  currentCat = cat;
+  document.querySelectorAll('.cat-tab').forEach(b => { b.classList.remove('active'); b.classList.add('text-gray-400'); });
+  btn.classList.add('active'); btn.classList.remove('text-gray-400');
+  renderPalette();
+}
+
+function renderPalette() {
+  const palette = document.getElementById('emojiPalette');
+  palette.innerHTML = '';
+  EMOJI_CATS[currentCat].forEach(em => {
+    const btn = document.createElement('button');
+    btn.className = 'emoji-btn';
+    btn.textContent = em;
+    btn.setAttribute('aria-label', em + 'を追加');
+    btn.onclick = () => addEmojiToFrame(em);
+    palette.appendChild(btn);
+  });
+}
+
+function addEmojiToFrame(emoji) {
+  if (storyFrames[activeFrame].emojis.length >= 8) {
+    document.getElementById('activeFrameInfo').textContent = '⚠️ 1フレームに入れられる絵文字は8つまでです';
+    setTimeout(() => updateActiveInfo(), 2000);
+    return;
+  }
+  storyFrames[activeFrame].emojis.push(emoji);
+  renderFrames();
+  updateActiveInfo();
+}
+
+function removeEmojiFromFrame(frameIdx, emojiIdx) {
+  storyFrames[frameIdx].emojis.splice(emojiIdx, 1);
+  renderFrames();
+}
+
+function setActiveFrame(idx) {
+  activeFrame = idx;
+  renderFrames();
+  updateActiveInfo();
+}
+
+function updateActiveInfo() {
+  const frame = storyFrames[activeFrame];
+  document.getElementById('activeFrameInfo').textContent =
+    `✏️ 編集中: ${frame.label} (${frame.emojis.length}/8) ← 絵文字パレットから選んで追加`;
+}
+
+function renderFrames() {
+  const container = document.getElementById('storyFrames');
+  container.innerHTML = '';
+
+  storyFrames.forEach((frame, fi) => {
+    const div = document.createElement('div');
+    div.className = `frame-section glass rounded-xl p-3 border ${fi === activeFrame ? 'active' : 'border-white/10'}`;
+    div.setAttribute('role', 'region');
+    div.setAttribute('aria-label', frame.label);
+
+    let emojiHtml = frame.emojis.length === 0
+      ? '<span class="text-gray-700 text-xs">（空）絵文字パレットから追加</span>'
+      : frame.emojis.map((em, ei) => `
+          <span class="story-emoji pop" onclick="removeEmojiFromFrame(${fi},${ei})" title="クリックで削除" aria-label="${em}を削除">${em}</span>
+        `).join('');
+
+    div.innerHTML = `
+      <div class="flex justify-between items-center mb-2">
+        <span class="frame-label" style="color:${['#f472b6','#fb923c','#4ade80','#a78bfa'][fi]}">${frame.label}</span>
+        <button onclick="setActiveFrame(${fi})" class="text-xs ${fi === activeFrame ? 'text-purple-400 font-bold' : 'text-gray-500 hover:text-gray-300'} transition-colors">
+          ${fi === activeFrame ? '✏️ 編集中' : '編集'}
+        </button>
+      </div>
+      <div class="flex flex-wrap gap-1 items-center min-h-[40px]">${emojiHtml}</div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function getStoryText() {
+  const labels = ['【起】','【承】','【転】','【結】'];
+  return storyFrames.map((f, i) => {
+    const emojis = f.emojis.join('');
+    return `${labels[i]} ${emojis || '（空）'}`;
+  }).join('\n');
+}
+
+function copyStory() {
+  const text = '🎭 絵文字ストーリー\n' + getStoryText();
+  navigator.clipboard.writeText(text)
+    .then(() => alert('クリップボードにコピーしました！'))
+    .catch(() => alert('コピーに失敗しました'));
+}
+
+function saveGallery() {
+  const hasEmojis = storyFrames.some(f => f.emojis.length > 0);
+  if (!hasEmojis) { alert('絵文字を追加してから保存してください'); return; }
+
+  gallery.push({
+    id: Date.now(),
+    frames: storyFrames.map(f => ({ label: f.label, emojis: [...f.emojis] })),
+    date: new Date().toLocaleDateString('ja-JP'),
+    preview: storyFrames.flatMap(f => f.emojis).slice(0, 8).join('')
+  });
+  if (gallery.length > 20) gallery.shift();
+  localStorage.setItem('emoji-story-gallery', JSON.stringify(gallery));
+  renderGallery();
+  alert('ギャラリーに保存しました！');
+}
+
+function renderGallery() {
+  const section = document.getElementById('gallerySection');
+  const list = document.getElementById('galleryList');
+  if (gallery.length === 0) { section.classList.add('hidden'); return; }
+  section.classList.remove('hidden');
+
+  list.innerHTML = gallery.slice().reverse().map(g => `
+    <div class="gallery-item glass rounded-xl p-3 cursor-pointer hover:bg-white/10 transition-colors" onclick="loadGallery(${g.id})">
+      <div class="flex justify-between items-start">
+        <div>
+          <div class="text-lg mb-1">${g.preview}</div>
+          <div class="text-xs text-gray-500">${g.date}</div>
+        </div>
+        <button onclick="event.stopPropagation();removeGallery(${g.id})" class="text-gray-600 hover:text-red-400 text-xs ml-2">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function loadGallery(id) {
+  const item = gallery.find(g => g.id === id);
+  if (!item) return;
+  storyFrames = item.frames.map(f => ({ label: f.label, emojis: [...f.emojis] }));
+  renderFrames();
+  updateActiveInfo();
+}
+
+function removeGallery(id) {
+  gallery = gallery.filter(g => g.id !== id);
+  localStorage.setItem('emoji-story-gallery', JSON.stringify(gallery));
+  renderGallery();
+}
+
+function clearGallery() {
+  if (!confirm('ギャラリーを全て削除しますか？')) return;
+  gallery = [];
+  localStorage.setItem('emoji-story-gallery', JSON.stringify(gallery));
+  renderGallery();
+}
+
+// Init
+loadTemplate('adventure');
+renderPalette();
+updateActiveInfo();
+renderGallery();
+</script>
+</body>
+</html>
